@@ -13,11 +13,13 @@ import json
 import logging
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 from playwright.async_api import Browser, Page, async_playwright
 
@@ -98,6 +100,7 @@ class AgentBrowser:
             self.xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{config.WINDOW[0]}x{config.WINDOW[1]}x24", "-nolisten", "tcp"],
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             env["DISPLAY"] = display
+            (profile / ".xvfb.pid").write_text(str(self.xvfb.pid))
             time.sleep(0.5)
         if config.NO_SANDBOX or (sys.platform.startswith("linux") and os.geteuid() == 0):
             args.append("--no-sandbox")
@@ -121,8 +124,29 @@ class AgentBrowser:
         for p in (self.proc, self.xvfb):
             if p and p.poll() is None:
                 p.terminate()
+        if not self.proc:
+            self._stop_leftovers()
         self.proc = self.xvfb = None
         self.browser = None
+
+    def _stop_leftovers(self) -> None:
+        """A Chrome and virtual screen started before the app restarted: found by the profile they use."""
+        profile = config.PROFILES / self.key
+        pids = []
+        try:
+            pids.append((int(os.readlink(profile / "SingletonLock").rsplit("-", 1)[1]), f"--user-data-dir={profile}"))
+        except (OSError, ValueError, IndexError):
+            pass
+        try:
+            pids.append((int((profile / ".xvfb.pid").read_text()), "Xvfb"))
+        except (OSError, ValueError):
+            pass
+        for pid, mark in pids:
+            try:
+                if mark in Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").replace("\0", " "):
+                    os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
 
     # -- DevTools
     async def connect(self) -> Browser:

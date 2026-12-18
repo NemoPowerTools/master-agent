@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Master Agent</title>
+<link rel="icon" href="static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="static/team.css">
 </head>
 <body>
 <header class="top">
   <button class="icon only-narrow" id="rail-toggle" type="button" aria-label="Agents and tasks">&#9776;</button>
-  <b class="brand" id="brand">Master Agent</b>
+  <a class="brand" id="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Master Agent</b></a>
   <nav class="tabs" role="tablist">
     <button class="tab on" data-view="tasks" type="button">Tasks</button>
     <button class="tab" data-view="advisor" type="button">Advisor</button>
@@ -33,8 +35,9 @@
   </aside>
 
   <main class="main" id="view-tasks">
+    <section class="team" aria-label="Your agents"><div class="team-roster" id="team"></div></section>
     <form class="composer" id="task-form">
-      <textarea id="task-text" rows="2" placeholder="Ask all your agents. Name some with @chatgpt @claude to ask only them." aria-label="Message to the agents"></textarea>
+      <textarea id="task-text" rows="2" placeholder="Ask all your agents. Add @chatgpt to ask only some." aria-label="Message to the agents"></textarea>
       <button class="btn primary" type="submit" id="send">Send</button>
     </form>
 

@@ -39,7 +39,11 @@ function ink(hex) {
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? "#fff" : "#111";
 }
-const dot = (a) => `<span class="dot" style="background:${esc(a.color || "#64748b")};color:${ink(a.color || "#64748b")}">${esc((a.name || "?")[0])}</span>`;
+const logoUrl = (a) => `api/agents/${encodeURIComponent(a.key)}/logo`;
+// The agent's logo, on its colour with its initial until the logo loads (or when it has none).
+const dot = (a) => `<span class="dot" style="background:${esc(a.color || "#64748b")};color:${ink(a.color || "#64748b")}"><b>${esc((a.name || "?")[0])}</b>`
+  + `<img src="${logoUrl(a)}" alt="" loading="lazy" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()"></span>`;
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
 const agentOf = (k) => S.agents.find((a) => a.key === k) || { key: k, name: k, color: "#64748b" };
 function setHTML(el, html) { if (el.dataset.sig !== html) { el.innerHTML = html; el.dataset.sig = html; } }
@@ -53,9 +57,10 @@ async function loadAgents() {
   const ready = S.agents.filter((a) => a.ready).length;
   setText($("ready-count"), S.agents.length ? `${ready} of ${S.agents.length} ready` : "");
   setHTML($("agents"), S.agents.map((a) => `<li data-key="${esc(a.key)}" title="${esc(a.detail || "")}">${dot(a)}
-    <span class="nm">${esc(a.name)}</span><span class="st ${a.ready ? "ok" : "bad"}">${esc(a.task ? "Busy" : a.ready ? "Ready" : a.state)}</span>
+    <span class="nm">${esc(a.name)}</span><span class="st ${a.task ? "run" : a.ready ? "ok" : "warn"}">${esc(a.task ? "Working" : a.ready ? "Ready" : cap(a.state))}</span>
     <button class="icon sm" data-open="${esc(a.key)}" type="button" aria-label="Open ${esc(a.name)}'s window">&#9655;</button></li>`).join("")
     || `<li class="muted small">No agents yet. Add ChatGPT, Claude, Gemini or any chat page.</li>`);
+  renderTeam();
   if (!S.task) renderEmpty();
 }
 $("agents").addEventListener("click", (e) => { const li = e.target.closest("[data-key]"); if (li) openDrawer(li.dataset.key); });
@@ -124,6 +129,73 @@ $("agent-remove").addEventListener("click", async () => {
   await api(`api/agents/${S.drawer}/remove`, {}); closeDrawer();
 });
 
+// ---------- your agents: each one idles, works at its laptop, catches the task and jumps when it answers
+const firstLine = (t) => (String(t || "").split("\n").map((l) => l.replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "").trim()).find((l) => l.length > 2) || "").slice(0, 140);
+function pulse(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el["_" + cls]); el["_" + cls] = setTimeout(() => el.classList.remove(cls), ms); }
+function teamState(a, L) {
+  if (L && L.state !== "skipped") {
+    if (L.extras) return { cls: "needs", label: "Needs you" };
+    if (L.state === "sending") return { cls: "working", label: "Getting it" };
+    if (L.state === "working") return { cls: "working", label: L.busy ? "Writing" : "Thinking", writing: !!L.busy };
+    if (L.state === "answered") return { cls: "idle", label: "Answered" };
+    if (L.state === "failed") return { cls: "off", label: "Not reached" };
+  }
+  if (a.task) return { cls: "working", label: "Working" };
+  if (!a.ready) return { cls: "off", label: cap(a.state || "offline") };
+  return { cls: "idle", label: "Ready" };
+}
+const SEEN = {};
+function renderTeam() {
+  const roster = $("team"), keys = new Set(S.agents.map((a) => a.key));
+  roster.querySelectorAll("[data-agent]").forEach((el) => { if (!keys.has(el.dataset.agent)) el.remove(); });
+  const live = S.live && S.task ? S.live.agents : {};
+  let talking = false, busy = false;
+  S.agents.forEach((a, i) => {
+    let el = roster.querySelector(`[data-agent="${CSS.escape(a.key)}"]`);
+    if (!el) {
+      el = document.createElement("button");
+      el.type = "button"; el.className = "team-agent"; el.dataset.agent = a.key;
+      el.style.setProperty("--phase", `${-i * .37}s`);
+      el.innerHTML = `<span class="bubble" aria-hidden="true"><span class="b-text"></span><span class="b-typing"><i></i><i></i><i></i></span></span>
+        <span class="team-scene" aria-hidden="true"><i class="team-shadow"></i><i class="team-ring"></i>
+          <span class="team-body"><span class="team-face"><img src="${logoUrl(a)}" alt="" onerror="this.hidden=true"><span>${esc((a.name || "?")[0])}</span></span></span>
+          <span class="team-laptop"><i></i></span><span class="team-typing"><i></i><i></i><i></i></span><i class="team-mail"></i></span>
+        <strong class="team-name"></strong><span class="team-status"></span>`;
+      roster.appendChild(el);
+    }
+    const L = live[a.key], st = teamState(a, L);
+    el.dataset.state = st.cls; el.style.setProperty("--c", a.color || "#64748b");
+    el.classList.toggle("writing", !!st.writing);
+    el.classList.toggle("in-task", !!(L && L.state !== "skipped"));
+    el.classList.toggle("dim", !!(S.task && S.live && (!L || L.state === "skipped")));
+    setText(el.querySelector(".team-name"), a.name);
+    setText(el.querySelector(".team-status"), st.label);
+    if (st.cls === "working") busy = true;
+    // What it said in the open task, or that it is writing now.
+    const said = L ? firstLine(L.text) : "", typing = st.cls === "working" && !said;
+    const bubble = el.querySelector(".bubble");
+    bubble.classList.toggle("on", !!said || typing); bubble.classList.toggle("typing", typing);
+    setText(el.querySelector(".b-text"), said);
+    if (said || typing) talking = true;
+    // A task arriving drops an envelope in; the first words and the finished answer make it jump.
+    const prev = SEEN[a.key] || {}, now = { task: S.task, state: L && L.state, said: !!said };
+    if (prev.task === S.task && L) {
+      if (now.state === "sending" && prev.state !== "sending") pulse(el, "got-mail", 2400);
+      if ((now.said && !prev.said) || (now.state === "answered" && prev.state !== "answered")) { pulse(el, "replied", 1500); pulse(bubble, "pop", 700); }
+    }
+    SEEN[a.key] = now;
+    el.title = said ? `${a.name}: ${said}` : `${a.name}: ${st.label}`;
+    el.setAttribute("aria-label", `Open ${a.name}'s window, ${st.label}`);
+  });
+  const rows = Math.max(1, Math.ceil(S.agents.length / 4));
+  roster.style.setProperty("--cols", Math.max(1, Math.ceil(S.agents.length / rows)));
+  roster.classList.toggle("talking", talking);
+  $("brand").classList.toggle("busy", busy);
+  $("team").closest(".team").hidden = !S.agents.length;
+}
+$("team").addEventListener("click", (e) => { const b = e.target.closest("[data-agent]"); if (b) openDrawer(b.dataset.agent); });
+document.addEventListener("visibilitychange", () => document.documentElement.toggleAttribute("data-page-hidden", document.hidden));
+
 // ---------- tasks
 async function loadTasks() {
   const d = await api("api/tasks"); S.tasks = d.tasks;
@@ -146,6 +218,7 @@ function route() {
   $("task").hidden = !id; $("empty").hidden = !!id;
   document.body.classList.remove("rail-open");
   if (id) { pollTask(); openLive(id); } else renderEmpty();
+  renderTeam();
   loadTasks();
 }
 window.addEventListener("popstate", route);
@@ -204,6 +277,7 @@ function renderLive() {
       <div class="md card-body">${a.text ? md(a.text) : ""}</div></article>`;
   }).join("");
   setHTML($("grid"), cards);
+  renderTeam();
   $("grid").querySelectorAll(".card-body").forEach((b) => { if (b.scrollHeight - b.scrollTop - b.clientHeight < 80) b.scrollTop = b.scrollHeight; });
 }
 function renderDone(t) {

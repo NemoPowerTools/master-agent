@@ -1,6 +1,7 @@
 :root {
   --bg: #f5f6f8; --card: #fff; --line: #e3e6ec; --text: #141922; --muted: #5b6475; --accent: #2457d6; --accent-soft: #eef3ff;
   --ok: #157f3b; --ok-soft: #eafbf0; --warn: #9a5b00; --bad: #c62828; --bad-soft: #fdeeee; --r: 12px;
+  --ease: cubic-bezier(.34, 1.56, .64, 1);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg);
 }
 @media (prefers-color-scheme: dark) {
@@ -44,7 +45,7 @@ code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: 
 .agents li:hover, .tasks li:hover, .tasks li.on { background: var(--accent-soft); }
 .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { font-size: 12px; white-space: nowrap; color: var(--muted); }
-.st.ok, .st.answered, .st.done { color: var(--ok); } .st.bad, .st.failed { color: var(--bad); } .st.run, .st.working { color: var(--accent); } .st.needs { color: var(--warn); font-weight: 700; }
+.st.ok, .st.answered, .st.done { color: var(--ok); } .st.bad, .st.failed { color: var(--bad); } .st.run, .st.working { color: var(--accent); } .st.needs { color: var(--warn); font-weight: 700; } .st.warn { color: var(--warn); }
 
 .main { padding: 16px 22px 40px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .composer { display: flex; gap: 10px; align-items: flex-end; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }

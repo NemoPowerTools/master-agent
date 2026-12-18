@@ -13,6 +13,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 
+import httpx
+
 from . import advisor, agents, config, llm, relay, store
 
 log = logging.getLogger("masteragent")
@@ -105,7 +107,7 @@ def _version(name: str) -> str:
 async def index():
     """The page, with its script and styles named by version so an update always loads."""
     html = (STATIC / "index.html").read_text()
-    for name in ("app.js", "app.css"):
+    for name in ("app.js", "app.css", "team.css"):
         html = html.replace(f"static/{name}", f"static/{name}?v={_version(name)}")
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
@@ -134,6 +136,45 @@ async def list_agents():
                         "task": busy.get(a["key"], "")} for a in store.agents()],
             "presets": [{"key": k, **v} for k, v in agents.PRESETS.items() if k not in agents.info()],
             "model": {"provider": llm.provider(), "model": llm.model()}, "auth": config.AUTH}
+
+
+_KINDS = ((b"\x89PNG", "image/png"), (b"\xff\xd8", "image/jpeg"), (b"GIF8", "image/gif"), (b"RIFF", "image/webp"),
+          (b"\x00\x00\x01\x00", "image/x-icon"), (b"<svg", "image/svg+xml"), (b"<?xml", "image/svg+xml"))
+
+
+def _kind(data: bytes) -> str:
+    return next((t for magic, t in _KINDS if data.lstrip()[:len(magic)] == magic), "")
+
+
+@app.get("/api/agents/{key}/logo")
+async def logo(key: str):
+    """The agent's site icon, fetched once a week and kept in the data folder."""
+    a = next((x for x in store.agents() if x["key"] == key), None) or agents.PRESETS.get(key)
+    if not a:
+        raise HTTPException(404)
+    logos = config.DATA / "logos"
+    path = logos / key
+    if not path.exists() or time.time() - path.stat().st_mtime > 7 * 86400:
+        host = a["url_match"].split("/")[0]
+        sources = (("https://www.google.com/s2/favicons", {"domain": host, "sz": 128}),
+                   (f"https://{host}/apple-touch-icon.png", None), (f"https://{host}/favicon.ico", None))
+        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as h:
+            for url, params in sources:
+                try:
+                    r = await h.get(url, params=params)
+                except httpx.HTTPError:
+                    continue
+                if r.status_code == 200 and len(r.content) > 100 and _kind(r.content):
+                    logos.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(r.content)
+                    break
+            else:
+                if path.exists():
+                    path.touch()
+    if not path.exists():
+        raise HTTPException(404)
+    data = path.read_bytes()
+    return Response(data, media_type=_kind(data) or "application/octet-stream", headers={"Cache-Control": "max-age=86400"})
 
 
 @app.post("/api/agents")

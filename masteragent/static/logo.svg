@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Master Agent</title>
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#2457d6" stroke-opacity=".14" stroke-width="2"/>
+  <circle cx="32" cy="32" r="12" fill="#2457d6"/>
+  <g>
+    <circle cx="32" cy="10" r="7" fill="#eb6834"/>
+    <circle cx="51.05" cy="43" r="7" fill="#1baf7a"/>
+    <circle cx="12.95" cy="43" r="7" fill="#8b5cf6"/>
+    <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="6s" repeatCount="indefinite"/>
+  </g>
+</svg>

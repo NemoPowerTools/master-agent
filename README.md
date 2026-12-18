@@ -1,12 +1,46 @@
-# Master Agent
+<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Master Agent logo"></p>
 
-Ask all your AI agents at once. Master Agent sends your message to every chat agent you use
-(ChatGPT, Claude, Gemini, Grok, Perplexity, Duck.ai, or any chat web page) in parallel, shows each
-one's answer as it streams in, and writes one combined answer as they finish. Each agent runs in its
-own browser, signed in to your own account, so it keeps its memory, tools and connectors.
+<h1 align="center">Master Agent</h1>
+
+<p align="center">Ask all your AI agents at once, and watch them answer.</p>
+
+<p align="center"><img src="docs/team.gif" width="904" alt="Your agents: each one catches the task, works at its laptop and says what it found"></p>
+
+Master Agent sends your message to every chat agent you use (ChatGPT, Claude, Gemini, Grok,
+Perplexity, Le Chat, Duck.ai, or any chat web page) in parallel, shows each one's answer as it
+streams in, and writes one combined answer as they finish. Each agent runs in its own browser,
+signed in to your own account, so it keeps its memory, tools and connectors.
 
 It also includes a small **advisor**: a shared memory (notes, memories, contacts, links, logins)
 your agents can search and add to themselves, over MCP or plain web pages.
+
+## See it run
+
+One question goes to seven agents. The answer so far updates as they write, and the final answer
+says who said what:
+
+<p align="center"><img src="docs/run.gif" width="960" alt="A question going out to seven agents, their answers streaming in and the combined answer"></p>
+
+Each agent on the page shows what it is doing:
+
+| | |
+|---|---|
+| **Ready** | It sways gently, waiting for a task. |
+| **Getting it** | An envelope drops in and it perks up. |
+| **Thinking, Writing** | It moves to its laptop, a ring spins and dots type. A bubble shows its first words. |
+| **Answered** | It jumps, and its bubble keeps the first line of its answer. |
+| **Needs you** | It waves: the site is asking for a click (a consent screen, a choice). Open its window. |
+| **Sign in** | It slumps, grey, until you sign in to it in its window. |
+
+Each face is the agent's own site icon, fetched once a week. Motion stops for people who ask their
+system for reduced motion, and pauses while the tab is hidden.
+
+<table>
+<tr>
+<td width="68%"><img src="docs/desktop.png" alt="The finished answer, with every agent's own answer below it"></td>
+<td width="32%"><img src="docs/phone.png" alt="The same task on a phone"></td>
+</tr>
+</table>
 
 ## How it works
 
@@ -36,7 +70,8 @@ Open http://127.0.0.1:8080 and sign in with the password printed at start (set y
 
 1. **Agents > Add**, pick ChatGPT, Claude, Gemini or another preset, or paste any chat page's address.
 2. The agent's window opens on the page. Sign in there once, as you normally would: click and type
-   in the picture. The sign-in stays in that agent's browser profile.
+   in the picture. The sign-in stays in that agent's browser profile. Agents whose site lets you
+   chat signed out (Duck.ai, and Gemini or Perplexity on many networks) are ready right away.
 3. Write your first message.
 
 Each agent's browser keeps running when the app stops, so a restart picks up answers in progress.
