@@ -1,0 +1,124 @@
+/* The brand mark: three agents orbiting the one that asks. */
+.brand { display: inline-flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+.brand-mark { position: relative; width: 26px; height: 26px; flex: none; }
+.brand-mark i { position: absolute; border-radius: 50%; }
+.brand-mark i:nth-child(1) { inset: 8px; background: var(--accent); }
+.brand-mark i:nth-child(2) { width: 7px; height: 7px; left: 0; top: 2px; background: #eb6834; animation: team-orbit 6s linear infinite; transform-origin: 13px 11px; }
+.brand-mark i:nth-child(3) { width: 7px; height: 7px; right: 0; top: 4px; background: #1baf7a; animation: team-orbit 6s linear infinite -2s; transform-origin: -6px 9px; }
+.brand-mark i:nth-child(4) { width: 7px; height: 7px; left: 9px; bottom: 0; background: #8b5cf6; animation: team-orbit 6s linear infinite -4s; transform-origin: 4px -8px; }
+.brand.busy .brand-mark i:nth-child(n+2) { animation-duration: 1.6s; }
+
+/* Faces: the agent's own logo on a white disc, its initial while the logo loads. */
+.dot { position: relative; overflow: hidden; }
+.dot img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: contain; }
+.dot.has-logo { background: #fff !important; box-shadow: inset 0 0 0 1px var(--line); }
+.dot.has-logo b { display: none; }
+
+/* Your agents: each one idles, works at its laptop, catches the task as it arrives and jumps when it answers. */
+.team { position: relative; }
+.team-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; transition: padding-top .35s var(--ease); }
+.team-roster.talking { padding-top: 62px; }
+.team-agent { --c: var(--accent); position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 8px 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; text-align: center; color: inherit; font: inherit;
+  transition: border-color .2s, box-shadow .2s, opacity .3s, transform .2s var(--ease); }
+.team-agent:hover { border-color: color-mix(in srgb, var(--c) 50%, var(--line)); box-shadow: 0 6px 20px #1424440d; transform: translateY(-1px); }
+.team-agent:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.team-agent.in-task { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 14%, transparent); }
+.team-agent.dim { opacity: .55; } .team-agent.dim:hover { opacity: 1; }
+.team-scene { position: relative; display: block; width: 124px; max-width: 100%; height: 80px; flex: none; }
+.team-body { position: absolute; width: 54px; height: 54px; left: calc(50% - 27px); bottom: 12px; transform-origin: 50% 100%;
+  animation: team-sway 4s ease-in-out infinite; animation-delay: var(--phase); }
+.team-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: #fff; overflow: hidden;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, #fff), 0 4px 12px #14244422; font-weight: 750; font-size: 22px; color: var(--c); }
+.team-face img { width: 66%; height: 66%; object-fit: contain; }
+.team-face img + span { display: none; }
+.team-face img[hidden] + span { display: block; }
+.team-shadow { position: absolute; width: 44px; height: 6px; left: calc(50% - 22px); bottom: 6px; background: #14244414; border-radius: 50%; }
+.team-ring { position: absolute; width: 70px; height: 70px; left: calc(50% - 35px); bottom: 4px; border-radius: 50%; border: 2.5px solid transparent; opacity: 0; transition: opacity .3s; }
+.team-name { font-size: 13px; font-weight: 650; letter-spacing: -.15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-status { display: flex; align-items: center; gap: 5px; color: var(--ok); font-size: 11.5px; white-space: nowrap; }
+.team-status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* working: it slides to its laptop, the ring spins and dots type */
+.team-agent[data-state="working"] .team-body { left: calc(50% - 40px); animation: team-work 1.3s ease-in-out infinite; animation-delay: var(--phase); }
+.team-agent[data-state="working"] .team-shadow { left: calc(50% - 35px); }
+.team-agent[data-state="working"] .team-ring { left: calc(50% - 48px); opacity: 1; border-top-color: var(--c); border-right-color: color-mix(in srgb, var(--c) 35%, transparent);
+  animation: team-orbit 1.4s linear infinite; }
+.team-agent[data-state="working"] .team-status { color: var(--accent); }
+.team-laptop { position: absolute; right: calc(50% - 56px); bottom: 10px; width: 38px; height: 25px; border: 2px solid #64748b; border-radius: 4px; background: #e9f0fa;
+  transform: skewX(-8deg); opacity: 0; transition: opacity .3s; }
+.team-laptop::after { content: ""; position: absolute; bottom: -5px; left: -6px; width: 47px; height: 3px; border-radius: 2px; background: #64748b; }
+.team-laptop i { position: absolute; left: 14px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+.team-typing { position: absolute; right: calc(50% - 46px); bottom: 44px; display: flex; gap: 3px; opacity: 0; }
+.team-typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--c); }
+.team-agent[data-state="working"] .team-laptop, .team-agent[data-state="working"] .team-typing { opacity: 1; }
+.team-agent[data-state="working"] .team-typing i { animation: team-type 1s ease-in-out infinite; }
+.team-typing i:nth-child(2) { animation-delay: .15s !important; } .team-typing i:nth-child(3) { animation-delay: .3s !important; }
+.team-agent.writing .team-body { animation-duration: .7s; }
+.team-agent.writing .team-ring { animation-duration: .8s; }
+.team-agent.writing .team-typing i { animation-duration: .55s; }
+
+/* signed out or offline: it slumps until someone signs it in */
+.team-agent[data-state="off"] .team-body { animation: none; filter: grayscale(.8); opacity: .55; transform: rotate(-8deg); }
+.team-agent[data-state="off"] .team-status { color: var(--warn); }
+.team-agent[data-state="needs"] .team-status { color: var(--warn); font-weight: 700; }
+.team-agent[data-state="needs"] .team-body { animation: team-wave 1.2s ease-in-out infinite; }
+.team-agent:not([data-state="off"]):hover .team-body { animation: team-dance 2.6s ease-in-out infinite; }
+
+/* a task arrives: an envelope drops in and it perks up; an answer: a jump, and the bubble pops */
+.team-mail { position: absolute; left: calc(50% - 10px); top: 0; width: 20px; height: 14px; border-radius: 3px; background: #fff; border: 2px solid var(--c); opacity: 0; pointer-events: none; }
+.team-mail::after { content: ""; position: absolute; left: 3px; top: -3px; width: 10px; height: 10px; border-right: 2px solid var(--c); border-bottom: 2px solid var(--c); transform: scaleY(.6) rotate(45deg); }
+.team-agent.got-mail .team-mail { animation: team-mail 1.5s var(--ease) both; }
+.team-agent.got-mail .team-body { animation: team-perk .8s var(--ease) .95s both; }
+.team-agent.replied .team-body { animation: team-jump .7s var(--ease) 2; }
+
+.bubble { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 8px); width: calc(100% + 10px); max-width: 220px; padding: 6px 9px;
+  background: var(--card); border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); border-radius: 12px; box-shadow: 0 8px 22px #1424441a;
+  color: var(--text); font-size: 12px; line-height: 1.35; font-weight: 500; text-align: left;
+  opacity: 0; transform: translateX(-50%) scale(.6); transform-origin: 50% 100%; pointer-events: none; transition: opacity .25s, transform .3s var(--ease); }
+.bubble::after { content: ""; position: absolute; left: calc(50% - 5px); bottom: -6px; width: 10px; height: 10px; background: var(--card);
+  border-right: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); transform: rotate(45deg); }
+.bubble.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.bubble.typing { width: auto; padding: 5px 11px; border-radius: 999px; }
+.bubble.pop { animation: bubble-pop .6s var(--ease); }
+.b-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.b-text:empty { display: none; }
+.b-typing { display: none; gap: 3px; padding: 3px 0; }
+.bubble.typing .b-typing { display: inline-flex; }
+.b-typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--c); animation: team-type 1s ease-in-out infinite; }
+.b-typing i:nth-child(2) { animation-delay: .15s; } .b-typing i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes team-orbit { to { transform: rotate(360deg); } }
+@keyframes team-sway { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-2px) rotate(2deg); } }
+@keyframes team-work { 0%, 100% { transform: rotate(-2deg); } 25% { transform: translateY(-5px) rotate(2deg) scale(1.02, .98); } 50% { transform: rotate(3deg); } 75% { transform: translateY(-3px) rotate(-1deg); } }
+@keyframes team-type { 0%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
+@keyframes team-dance { 0%, 100% { transform: none; } 20% { transform: translateY(-7px) rotate(-6deg) scale(.97, 1.04); } 40% { transform: scale(1.05, .95); } 60% { transform: translateY(-4px) rotate(6deg); } 80% { transform: none; } }
+@keyframes team-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+@keyframes team-mail { 0% { opacity: 0; transform: translateY(-34px) scale(.6) rotate(-12deg); } 25% { opacity: 1; } 70% { opacity: 1; transform: translateY(30px) scale(.9) rotate(4deg); } 100% { opacity: 0; transform: translateY(42px) scale(.3); } }
+@keyframes team-perk { 0%, 100% { transform: none; } 35% { transform: translateY(-8px) scale(1.12); } 65% { transform: scale(.96, 1.04); } }
+@keyframes team-jump { 0%, 100% { transform: none; } 30% { transform: translateY(-16px) scale(.95, 1.06) rotate(-4deg); } 55% { transform: translateY(0) scale(1.08, .92); } 75% { transform: translateY(-5px) rotate(3deg); } }
+@keyframes bubble-pop { 0% { transform: translateX(-50%) scale(.55); } 60% { transform: translateX(-50%) scale(1.07); } 100% { transform: translateX(-50%) scale(1); } }
+
+@media (max-width: 860px) {
+  .team-roster, .team-roster.talking { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px 2px; padding-top: 0; }
+  .team-agent { padding: 2px 0 4px; border: 0; background: none; box-shadow: none !important; transform: none !important; }
+  .team-agent.in-task { background: color-mix(in srgb, var(--c) 9%, transparent); }
+}
+@media (max-width: 860px) and (prefers-color-scheme: light) {
+  .team-agent.in-task { --ok: #0f6630; --accent: #1d47b3; --warn: #7a4800; }
+  .team-scene { width: 80px; height: 70px; }
+  .team-body, .team-agent[data-state="working"] .team-body { width: 52px; height: 52px; left: calc(50% - 26px); bottom: 9px; }
+  .team-shadow, .team-agent[data-state="working"] .team-shadow { left: calc(50% - 22px); bottom: 4px; }
+  .team-ring, .team-agent[data-state="working"] .team-ring { width: 64px; height: 64px; left: calc(50% - 32px); bottom: 3px; }
+  .team-laptop, .team-typing, .bubble { display: none; }
+  .team-name { font-size: 12.5px; }
+  .team-status { font-size: 11px; }
+}
+@media (prefers-color-scheme: dark) {
+  .team-shadow { background: #00000055; }
+  .team-laptop { background: #1c2533; border-color: #8a97ab; } .team-laptop::after { background: #8a97ab; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+html[data-page-hidden] *, html[data-page-hidden] *::before, html[data-page-hidden] *::after { animation-play-state: paused !important; }

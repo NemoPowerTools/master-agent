@@ -35,7 +35,9 @@ FIND = """(()=>{
   return all[0] || null;
 })()"""
 
-FOCUS = f"(()=>{{const e={FIND}; if(!e) return false; e.focus(); return true}})()"
+# Focus the message box: true, false (no box), or "click" when the page only takes focus from a real click.
+FOCUS = f"""(()=>{{const e={FIND}; if(!e) return false; e.focus();
+  const a = document.activeElement; return a && (a === e || e.contains(a)) ? true : "click"}})()"""
 
 STATE = f"""(()=>{{
   const box = {FIND};
@@ -148,7 +150,14 @@ class ChatAgent:
         return await self.b.chat_page()
 
     async def js(self, expr: str):
-        return await (await self.page()).evaluate(expr)
+        for attempt in range(3):
+            try:
+                return await (await self.page()).evaluate(expr)
+            except Exception as e:  # noqa: BLE001
+                # The page moved on (a redirect right after loading): read the new one.
+                if attempt == 2 or "context was destroyed" not in str(e) and "navigat" not in str(e):
+                    raise
+                await asyncio.sleep(1)
 
     async def _state(self) -> dict:
         return await self.js(STATE)
@@ -159,8 +168,9 @@ class ChatAgent:
         except Exception as e:  # noqa: BLE001
             return {"ready": False, "state": "offline", "detail": str(e)[:160]}
         host = self.b.url_match
-        if st["composer"] and not st["pw"] and not st["signin"]:
-            return {"ready": True, "state": "ready", "detail": f"Chat open at {host}"}
+        if st["composer"] and not st["pw"]:
+            how = "signed out: sign in to keep its history" if st["signin"] else "chat open"
+            return {"ready": True, "state": "ready", "detail": f"{host}, {how}"}
         if st["busy"]:
             return {"ready": True, "state": "ready", "detail": "Writing a reply"}
         if st["locked"] and st.get("offers"):
@@ -191,7 +201,7 @@ class ChatAgent:
     async def _ready_box(self) -> None:
         p = await self.page()
         for _ in range(15):
-            st = await p.evaluate(STATE)
+            st = await self.js(STATE)
             if st["composer"] or st["busy"] or st["locked"]:
                 return
             await p.keyboard.press("Escape")     # an announcement or cookie dialog over the box
@@ -289,8 +299,11 @@ class ChatAgent:
         await self._clear_prompt()
         p = await self.page()
         before = _lines((await self._state())["text"])
-        if not await p.evaluate(FOCUS):
+        focused = await p.evaluate(FOCUS)
+        if not focused:
             raise NotReady("the message box is not on the page")
+        if focused == "click":
+            await p.click("[data-ac-composer]", timeout=5000)
         await p.keyboard.press("Control+A")
         await p.keyboard.press("Delete")
         await p.keyboard.insert_text(text)
