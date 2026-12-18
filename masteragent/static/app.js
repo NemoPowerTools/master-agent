@@ -80,10 +80,28 @@ function openDrawer(key) {
   const a = agentOf(key); S.drawer = key;
   $("drawer-title").textContent = a.name; $("drawer-state").textContent = a.ready ? "Ready" : a.detail || a.state || "";
   $("nav-url").value = a.home || "";
-  $("viewer-img").src = `api/agents/${encodeURIComponent(key)}/live.mjpg?t=${Date.now()}`;
+  startViewer(key);
   $("drawer").hidden = false; $("viewer").focus();
 }
-function closeDrawer() { $("viewer-img").src = "data:,"; $("drawer").hidden = true; S.drawer = null; loadAgents(); }
+// The live picture streams; behind a proxy that holds streams back, it falls back to single frames.
+let frameTimer = null;
+function startViewer(key) {
+  const img = $("viewer-img");
+  clearTimeout(frameTimer);
+  img.src = `api/agents/${encodeURIComponent(key)}/live.mjpg?t=${Date.now()}`;
+  frameTimer = setTimeout(() => { if (S.drawer === key && !img.naturalWidth) pollFrames(key); }, 4000);
+}
+async function pollFrames(key) {
+  const img = $("viewer-img");
+  while (S.drawer === key && !$("drawer").hidden) {
+    try {
+      const r = await fetch(`api/agents/${encodeURIComponent(key)}/frame.jpg?t=${Date.now()}`, { cache: "no-store" });
+      if (r.ok) { const url = URL.createObjectURL(await r.blob()); const old = img.src; img.src = url; if (old.startsWith("blob:")) URL.revokeObjectURL(old); }
+    } catch (e) { /* the next frame tries again */ }
+    await new Promise((res) => setTimeout(res, 700));
+  }
+}
+function closeDrawer() { clearTimeout(frameTimer); $("viewer-img").src = "data:,"; $("drawer").hidden = true; S.drawer = null; loadAgents(); }
 $("drawer-close").addEventListener("click", closeDrawer);
 $("drawer").addEventListener("click", (e) => { if (e.target === $("drawer")) closeDrawer(); });
 const send = (ev) => S.drawer && api(`api/agents/${encodeURIComponent(S.drawer)}/input`, ev).catch(() => {});
@@ -253,4 +271,4 @@ function every(fn, ms) { const tick = async () => { if (!document.hidden) { try 
 loadAgents().then(route);
 every(loadAgents, () => 5000);
 every(loadTasks, () => 5000);
-every(pollTask, () => (S.task ? 2000 : 60000));
+every(pollTask, () => (S.task ? 1500 : 60000));

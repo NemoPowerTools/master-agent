@@ -27,9 +27,7 @@ async def lifespan(_app):
     for tid in live:
         relay.resume(tid)
     yield
-    status.cancel()
-    for a in agents.all_agents().values():
-        a.b.close()
+    status.cancel()       # the agents' browsers keep running: a restart reconnects to them mid-answer
 
 
 app = FastAPI(title=config.TITLE, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -99,9 +97,17 @@ async def healthz():
     return {"ok": True}
 
 
+def _version(name: str) -> str:
+    return hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:10]
+
+
 @app.get("/")
 async def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    """The page, with its script and styles named by version so an update always loads."""
+    html = (STATIC / "index.html").read_text()
+    for name in ("app.js", "app.css"):
+        html = html.replace(f"static/{name}", f"static/{name}?v={_version(name)}")
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/static/{name}")

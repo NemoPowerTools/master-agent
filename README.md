@@ -39,6 +39,8 @@ Open http://127.0.0.1:8080 and sign in with the password printed at start (set y
    in the picture. The sign-in stays in that agent's browser profile.
 3. Write your first message.
 
+Each agent's browser keeps running when the app stops, so a restart picks up answers in progress.
+
 ### With Docker
 
 ```bash
