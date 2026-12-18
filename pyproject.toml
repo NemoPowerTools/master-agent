@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "master-agent"
+version = "0.1.0"
+description = "Send one message to all your AI agents (ChatGPT, Claude, Gemini, Grok, any chat page) and watch them answer, with a shared memory they use themselves."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "playwright>=1.45",
+  "httpx>=0.27",
+  "cryptography>=42",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.75"]
+gemini = ["google-genai>=1.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+masteragent = "masteragent.__main__:main"
+
+[tool.setuptools]
+packages = ["masteragent"]
+
+[tool.setuptools.package-data]
+masteragent = ["static/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

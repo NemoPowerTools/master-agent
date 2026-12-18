@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Master Agent</title>
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+<header class="top">
+  <button class="icon only-narrow" id="rail-toggle" type="button" aria-label="Agents and tasks">&#9776;</button>
+  <b class="brand" id="brand">Master Agent</b>
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-view="tasks" type="button">Tasks</button>
+    <button class="tab" data-view="advisor" type="button">Advisor</button>
+  </nav>
+  <span class="spacer"></span>
+  <span class="chip muted hide-narrow" id="model-chip" title="The model that writes the answer"></span>
+  <form method="post" action="logout"><button class="btn ghost sm" type="submit" title="Sign out" aria-label="Sign out"><span class="hide-narrow">Sign out</span><span class="only-narrow">&#10162;</span></button></form>
+</header>
+
+<div class="shell">
+  <aside class="rail" id="rail">
+    <section>
+      <div class="rail-head"><h2>Agents</h2><span class="count" id="ready-count"></span>
+        <button class="btn sm" id="add-agent" type="button">Add</button></div>
+      <ul class="agents" id="agents"></ul>
+    </section>
+    <section>
+      <div class="rail-head"><h2>Tasks</h2><button class="btn sm" id="new-task" type="button">New</button></div>
+      <ul class="tasks" id="tasks"></ul>
+    </section>
+  </aside>
+
+  <main class="main" id="view-tasks">
+    <form class="composer" id="task-form">
+      <textarea id="task-text" rows="2" placeholder="Ask all your agents. Name some with @chatgpt @claude to ask only them." aria-label="Message to the agents"></textarea>
+      <button class="btn primary" type="submit" id="send">Send</button>
+    </form>
+
+    <section class="task" id="task" hidden>
+      <div class="task-head">
+        <h1 id="task-title"></h1>
+        <span class="status" id="task-status"></span>
+        <span class="muted small" id="task-time"></span>
+        <span class="spacer"></span>
+        <button class="btn danger sm" id="task-stop" type="button" hidden>Stop</button>
+      </div>
+      <article class="answer" id="answer">
+        <div class="answer-head"><span id="answer-label">Answer</span><span class="muted" id="answer-count"></span><span class="typing" id="answer-typing" hidden><i></i><i></i><i></i></span></div>
+        <div class="md" id="answer-body"></div>
+      </article>
+      <div class="grid" id="grid"></div>
+      <form class="composer note" id="note-form">
+        <textarea id="note-text" rows="1" placeholder="Add a note: it goes to the same agents right away" aria-label="Add to this task"></textarea>
+        <button class="btn" type="submit">Send</button>
+      </form>
+      <details class="activity"><summary>Activity</summary><ol id="events"></ol></details>
+    </section>
+    <section class="empty-state" id="empty"></section>
+  </main>
+
+  <main class="main" id="view-advisor" hidden>
+    <div class="adv-bar">
+      <input id="adv-q" type="search" placeholder="Search notes, memories, contacts, links, logins" aria-label="Search the advisor">
+      <select id="adv-kind" aria-label="Kind"><option value="">All kinds</option><option>note</option><option>memory</option><option>contact</option><option>link</option><option>login</option></select>
+      <button class="btn primary" id="adv-new" type="button">New entry</button>
+    </div>
+    <div class="table-box"><table class="tbl" id="adv-table">
+      <thead><tr><th>Title</th><th>Kind</th><th>Tags</th><th>By</th><th class="num">Updated</th></tr></thead><tbody></tbody>
+    </table></div>
+    <section class="tokens">
+      <div class="rail-head"><h2>Agent access</h2><button class="btn sm" id="tok-new" type="button">New token</button></div>
+      <p class="muted small">Give an agent a token so it can search and save here by itself: as an MCP connector, or as web pages it can open.</p>
+      <div class="table-box"><table class="tbl" id="tok-table"><thead><tr><th>Agent</th><th>Token</th><th>Access</th><th class="num">Last used</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="add-dialog">
+  <form method="dialog" class="dlg">
+    <h3>Add an agent</h3>
+    <div class="presets" id="presets"></div>
+    <label>Or any chat page<input id="add-home" placeholder="https://chat.example.com"></label>
+    <label>Name<input id="add-name" placeholder="Optional"></label>
+    <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel">Cancel</button><button class="btn primary" id="add-go" value="default">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="entry-dialog">
+  <form method="dialog" class="dlg" id="entry-form">
+    <h3 id="entry-h">New entry</h3>
+    <div class="row"><label>Kind<select id="e-kind"><option>note</option><option>memory</option><option>contact</option><option>link</option><option>login</option></select></label>
+      <label class="grow">Title<input id="e-title" required></label></div>
+    <label>Details<textarea id="e-body" rows="6"></textarea></label>
+    <div class="row"><label class="grow">Tags<input id="e-tags" placeholder="comma, separated"></label>
+      <label class="grow">Secret<input id="e-secret" type="password" autocomplete="off" placeholder="Password or key (encrypted)"></label></div>
+    <div class="row"><button class="btn danger ghost" id="e-del" type="button" hidden>Delete</button><span class="spacer"></span>
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="default">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="token-dialog">
+  <form method="dialog" class="dlg">
+    <h3>Advisor token for an agent</h3>
+    <label>Agent<input id="t-label" placeholder="ChatGPT"></label>
+    <label class="check"><input type="checkbox" id="t-write" checked> Can save</label>
+    <label class="check"><input type="checkbox" id="t-secrets"> Can see and store secrets</label>
+    <div id="t-out" hidden>
+      <label>MCP connector address<input id="t-mcp" readonly></label>
+      <label>Web pages (for agents that only browse)<input id="t-web" readonly></label>
+      <p class="muted small">Shown once. Paste it into the agent's connector settings, or tell the agent to open the web address.</p>
+    </div>
+    <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel">Close</button><button class="btn primary" id="t-go" type="button">Make token</button></div>
+  </form>
+</dialog>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <b id="drawer-title"></b><span class="muted small" id="drawer-state"></span><span class="spacer"></span>
+      <button class="icon" id="nav-back" type="button" aria-label="Back">&#8592;</button>
+      <button class="icon" id="nav-reload" type="button" aria-label="Reload">&#8635;</button>
+      <form id="nav-form" class="nav"><input id="nav-url" aria-label="Address" placeholder="Address"></form>
+      <button class="btn danger ghost sm" id="agent-remove" type="button">Remove</button>
+      <button class="icon" id="drawer-close" type="button" aria-label="Close">&#10005;</button>
+    </div>
+    <p class="muted small hint">Sign in here once: click and type in the picture. The agent's browser keeps the sign-in.</p>
+    <div class="viewer" id="viewer" tabindex="0"><img id="viewer-img" alt="The agent's browser"></div>
+  </div>
+</div>
+<script src="static/app.js"></script>
+</body>
+</html>

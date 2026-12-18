@@ -1,0 +1,15 @@
+services:
+  masteragent:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - masteragent-data:/data
+    env_file:
+      - path: .env
+        required: false
+    shm_size: "1gb"
+    restart: unless-stopped
+
+volumes:
+  masteragent-data:
