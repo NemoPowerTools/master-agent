@@ -105,3 +105,10 @@ def test_tokens_made_from_the_page_work():
     tail = s.get("/api/advisor").json()["tokens"][0]["id"]
     s.post(f"/api/advisor-tokens/{tail}/revoke", json={})
     assert rpc(client(), f"/mcp/{d['token']}", "ping").status_code == 401
+
+
+def test_behind_a_signing_in_proxy_the_page_does_not_ask_again(monkeypatch):
+    from masteragent import config
+    monkeypatch.setattr(config, "AUTH", "proxy")
+    assert client().get("/api/tasks").status_code == 200
+    assert client().get("/mcp/adv_nope").status_code in (401, 405)   # agents still need their token

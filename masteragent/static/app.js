@@ -48,6 +48,7 @@ function setHTML(el, html) { if (el.dataset.sig !== html) { el.innerHTML = html;
 async function loadAgents() {
   const d = await api("api/agents");
   S.agents = d.agents; S.presets = d.presets;
+  $("logout").hidden = d.auth === "proxy";
   setText($("model-chip"), d.model.provider === "none" ? "No summary model" : `Answers by ${d.model.model}`);
   const ready = S.agents.filter((a) => a.ready).length;
   setText($("ready-count"), S.agents.length ? `${ready} of ${S.agents.length} ready` : "");

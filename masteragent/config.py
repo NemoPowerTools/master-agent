@@ -58,6 +58,13 @@ def secret(name: str, nbytes: int = 32) -> str:
     return f.read_text().strip()
 
 
+# "password": the page asks for MASTERAGENT_PASSWORD. "proxy": a reverse proxy in front already makes
+# people sign in, so the page does not ask again; allowed only while the app listens on localhost.
+AUTH = os.environ.get("MASTERAGENT_AUTH", "password")
+if AUTH == "proxy" and HOST not in ("127.0.0.1", "localhost", "::1"):
+    raise SystemExit("MASTERAGENT_AUTH=proxy needs MASTERAGENT_HOST=127.0.0.1 behind your signing-in proxy")
+
+
 def password() -> str:
     """The page's sign-in password: MASTERAGENT_PASSWORD, or one made on first start."""
     return os.environ.get("MASTERAGENT_PASSWORD") or secret("password", 12)

@@ -100,6 +100,10 @@ agents.example.com {
 }
 ```
 
+If the proxy already makes people sign in (oauth2-proxy, Cloudflare Access, a company login), set
+`MASTERAGENT_AUTH=proxy` so the page does not ask for its own password as well. It is accepted
+only while the app listens on `127.0.0.1`, so nothing reaches it except through the proxy.
+
 On a server without a display, each agent's Chrome gets its own virtual screen when `Xvfb` is
 installed. If Chrome will not start because of its sandbox (Docker, recent Ubuntu), set
 `MASTERAGENT_NO_SANDBOX=1`. Each agent's Chrome log is in `<data>/logs/`.
@@ -109,6 +113,7 @@ installed. If Chrome will not start because of its sandbox (Docker, recent Ubunt
 | Variable | Default | |
 |---|---|---|
 | `MASTERAGENT_PASSWORD` | made on first start | The page's sign-in password |
+| `MASTERAGENT_AUTH` | `password` | `proxy` when a signing-in reverse proxy guards the page |
 | `MASTERAGENT_HOME` | `~/.masteragent` | Database, agent browser profiles, keys, logs |
 | `MASTERAGENT_HOST`, `MASTERAGENT_PORT` | `127.0.0.1`, `8080` | Where the page listens |
 | `MASTERAGENT_OWNER` | `the user` | How the answer refers to you |

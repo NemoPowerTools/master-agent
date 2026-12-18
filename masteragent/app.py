@@ -55,7 +55,7 @@ def _valid(cookie: str | None) -> bool:
 @app.middleware("http")
 async def gate(request: Request, call_next):
     path = request.url.path
-    if path.startswith(OPEN) or _valid(request.cookies.get(COOKIE)):
+    if path.startswith(OPEN) or config.AUTH == "proxy" or _valid(request.cookies.get(COOKIE)):
         return await call_next(request)
     if path.startswith("/api/"):
         return JSONResponse({"error": "sign in"}, status_code=401)
@@ -127,7 +127,7 @@ async def list_agents():
     return {"agents": [{**a, **st.get(a["key"], {"ready": False, "state": "starting", "detail": ""}),
                         "task": busy.get(a["key"], "")} for a in store.agents()],
             "presets": [{"key": k, **v} for k, v in agents.PRESETS.items() if k not in agents.info()],
-            "model": {"provider": llm.provider(), "model": llm.model()}}
+            "model": {"provider": llm.provider(), "model": llm.model()}, "auth": config.AUTH}
 
 
 @app.post("/api/agents")
