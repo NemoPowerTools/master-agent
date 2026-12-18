@@ -57,6 +57,8 @@ def _conn() -> sqlite3.Connection:
 
 def init() -> list[str]:
     """Create the schema; return tasks a restart left running."""
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    config.DATA.chmod(0o700)              # agent profiles, advisor tokens and keys: owner only
     with _LOCK, _conn() as c:
         c.executescript(SCHEMA)
         return [r["id"] for r in c.execute("SELECT id FROM tasks WHERE status IN ('queued','running') ORDER BY created")]
