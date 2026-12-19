@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "master-agent"
 version = "0.1.0"
-description = "Send one message to all your AI agents (ChatGPT, Claude, Gemini, Grok, any chat page) and watch them answer, with a shared memory they use themselves."
+description = "Give one task to all your personal AI agents (Muse, Dots, Grok Bot, Gemini Spark, Instinct, Poke, Cue) and watch them work, with a shared memory they use themselves."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -26,7 +26,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 masteragent = "masteragent.__main__:main"
 
 [tool.setuptools]
-packages = ["masteragent"]
+packages = ["masteragent", "masteragent.drivers"]
 
 [tool.setuptools.package-data]
 masteragent = ["static/*"]

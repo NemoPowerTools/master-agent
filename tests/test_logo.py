@@ -17,9 +17,9 @@ def test_logo_is_fetched_once_and_cached(monkeypatch):
         return httpx.Response(200, content=PNG, request=httpx.Request("GET", url))
     monkeypatch.setattr(httpx.AsyncClient, "get", get)
     c = signed_in()
-    r = c.get("/api/agents/gemini/logo")         # a preset not added yet still has a face
+    r = c.get("/api/agents/muse/logo")         # an agent not added yet still has a face
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == PNG
-    assert c.get("/api/agents/gemini/logo").content == PNG
+    assert c.get("/api/agents/muse/logo").content == PNG
     assert len(calls) == 1
     assert c.get("/api/agents/nobody/logo").status_code == 404
 
@@ -28,7 +28,7 @@ def test_no_icon_anywhere_is_a_404(monkeypatch):
     async def get(self, url, params=None):
         return httpx.Response(404, content=b"", request=httpx.Request("GET", url))
     monkeypatch.setattr(httpx.AsyncClient, "get", get)
-    assert signed_in().get("/api/agents/claude/logo").status_code == 404
+    assert signed_in().get("/api/agents/cue/logo").status_code == 404
 
 
 def test_icon_kinds():

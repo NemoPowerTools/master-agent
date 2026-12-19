@@ -4,8 +4,8 @@ Entries are notes, memories, contacts, links and logins, searchable by full text
 password (or any entry's secret) is encrypted at rest with a key kept in the data folder.
 
 Agents reach it with a token you make on the Advisor tab:
-- as an MCP server (streamable HTTP): https://<your host>/mcp/<token>, for chat apps that take
-  custom connectors (ChatGPT developer mode, Claude connectors, ...);
+- as an MCP server (streamable HTTP): https://<your host>/mcp/<token>, for agents that take
+  custom connectors;
 - as plain web pages, for agents that can only browse:
   https://<your host>/advisor/<token>/search?q=... and /advisor/<token>/entry/<id>.
 Each token can be read-only or read-write, and may or may not see secrets.

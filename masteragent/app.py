@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 import httpx
 
 from . import advisor, agents, config, llm, relay, store
+from .catalog import CATALOG
 
 log = logging.getLogger("masteragent")
 STATIC = Path(__file__).resolve().parent / "static"
@@ -132,9 +133,9 @@ def _agent(key: str):
 async def list_agents():
     st = agents.STATUS["data"]
     busy = {k: tid for tid, r in relay.RUNS.items() if not r.finished for k, s in r.agents.items() if s["state"] in ("sending", "working")}
-    return {"agents": [{**a, **st.get(a["key"], {"ready": False, "state": "starting", "detail": ""}),
+    return {"agents": [{**agents.describe(a), **st.get(a["key"], {"ready": False, "state": "starting", "detail": ""}),
                         "task": busy.get(a["key"], "")} for a in store.agents()],
-            "presets": [{"key": k, **v} for k, v in agents.PRESETS.items() if k not in agents.info()],
+            "catalog": agents.catalog(),
             "model": {"provider": llm.provider(), "model": llm.model()}, "auth": config.AUTH}
 
 
@@ -149,13 +150,17 @@ def _kind(data: bytes) -> str:
 @app.get("/api/agents/{key}/logo")
 async def logo(key: str):
     """The agent's site icon, fetched once a week and kept in the data folder."""
-    a = next((x for x in store.agents() if x["key"] == key), None) or agents.PRESETS.get(key)
-    if not a:
+    row = agents.info().get(key)
+    spec = CATALOG.get(key)
+    if row:
+        host = agents.describe(row)["logo"]
+    elif spec:
+        host = spec["logo"]
+    else:
         raise HTTPException(404)
     logos = config.DATA / "logos"
     path = logos / key
     if not path.exists() or time.time() - path.stat().st_mtime > 7 * 86400:
-        host = a["url_match"].split("/")[0]
         sources = (("https://www.google.com/s2/favicons", {"domain": host, "sz": 128}),
                    (f"https://{host}/apple-touch-icon.png", None), (f"https://{host}/favicon.ico", None))
         async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as h:
@@ -185,6 +190,16 @@ async def add_agent(request: Request):
     except (ValueError, StopIteration) as e:
         raise HTTPException(400, str(e))
     asyncio.create_task(_start_browser(a["key"]))
+    return a
+
+
+@app.post("/api/agents/{key}/settings")
+async def agent_settings(key: str, request: Request):
+    try:
+        a = agents.configure(key, await request.json())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    asyncio.create_task(_start_browser(key))
     return a
 
 

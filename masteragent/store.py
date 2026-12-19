@@ -15,7 +15,7 @@ _LOCK = threading.Lock()
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
   key TEXT PRIMARY KEY, name TEXT, maker TEXT, home TEXT, url_match TEXT, color TEXT,
-  port INTEGER, created REAL, enabled INTEGER DEFAULT 1
+  port INTEGER, created REAL, enabled INTEGER DEFAULT 1, driver TEXT DEFAULT 'web', settings TEXT DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY, created REAL, updated REAL, prompt TEXT, title TEXT, status TEXT,
@@ -61,6 +61,10 @@ def init() -> list[str]:
     config.DATA.chmod(0o700)              # agent profiles, advisor tokens and keys: owner only
     with _LOCK, _conn() as c:
         c.executescript(SCHEMA)
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(agents)")}
+        for col, decl in (("driver", "TEXT DEFAULT 'web'"), ("settings", "TEXT DEFAULT '{}'")):
+            if col not in cols:
+                c.execute(f"ALTER TABLE agents ADD COLUMN {col} {decl}")
         return [r["id"] for r in c.execute("SELECT id FROM tasks WHERE status IN ('queued','running') ORDER BY created")]
 
 
@@ -80,9 +84,16 @@ def agents() -> list[dict]:
 
 
 def add_agent(a: dict) -> None:
-    x("INSERT OR REPLACE INTO agents (key, name, maker, home, url_match, color, port, created, enabled) "
-      "VALUES (?,?,?,?,?,?,?,?,1)", (a["key"], a["name"], a.get("maker", ""), a["home"], a["url_match"],
-                                     a.get("color", "#64748b"), a["port"], time.time()))
+    x("INSERT OR REPLACE INTO agents (key, name, maker, home, url_match, color, port, created, enabled, driver, settings) "
+      "VALUES (?,?,?,?,?,?,?,?,1,?,?)", (a["key"], a["name"], a.get("maker", ""), a["home"], a["url_match"],
+                                         a.get("color", "#64748b"), a["port"], time.time(), a.get("driver", "web"),
+                                         json.dumps(a.get("settings") or {})))
+
+
+def update_agent(key: str, **f) -> None:
+    if "settings" in f:
+        f["settings"] = json.dumps(f["settings"])
+    x(f"UPDATE agents SET {', '.join(k + '=?' for k in f)} WHERE key=?", (*f.values(), key))
 
 
 def remove_agent(key: str) -> None:

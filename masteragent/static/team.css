@@ -111,7 +111,7 @@
   .team-shadow, .team-agent[data-state="working"] .team-shadow { left: calc(50% - 22px); bottom: 4px; }
   .team-ring, .team-agent[data-state="working"] .team-ring { width: 64px; height: 64px; left: calc(50% - 32px); bottom: 3px; }
   .team-laptop, .team-typing, .bubble { display: none; }
-  .team-name { font-size: 12.5px; }
+  .team-name { font-size: 12px; letter-spacing: -.35px; }
   .team-status { font-size: 11px; }
 }
 @media (prefers-color-scheme: dark) {

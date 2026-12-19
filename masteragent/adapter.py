@@ -1,11 +1,11 @@
-"""The driver for any chat web app (ChatGPT, Claude, Gemini, Grok, Perplexity, Le Chat, a company
-bot...), from what every chat page shares:
+"""The driver for an agent whose web app is a chat page with no driver of its own (one you add by
+its address), from what every such page shares:
 - the message box is the visible text box lowest on the page (search boxes left out);
 - a reply is the text that appears after the message that was sent, up to the page's footer;
 - the agent is still writing while a Stop button shows or the text keeps changing.
 
-A few chats mark up each answer (MARKUP); there the answers are read from that markup, which
-leaves out buttons, thinking summaries and footers. Each task gets a new chat: the first message
+Pages that mark up each answer (MARKUP, such as Gemini for Gemini Spark) are read from that markup,
+which leaves out buttons, thinking summaries and footers. Each task gets a new chat: the first message
 of a task opens the agent's home page, which on these sites starts a fresh conversation.
 """
 from __future__ import annotations
@@ -69,10 +69,7 @@ ACKNOWLEDGE = re.compile(r"^(continue|ok|okay|got it|i agree|agree|accept|start)
 WAITLIST = re.compile(r"join the waitlist|you['’]re on the waitlist|not on this account yet|request (early )?access", re.I)
 # host: (one answer, its text inside it, the attribute naming it; else the text element's id).
 MARKUP = {
-    "claude.ai": ("[data-testid=assistant-message]", ".standard-markdown", "data-turn-key"),
     "gemini.google.com": ("model-response", "message-content", ""),
-    "chatgpt.com": ("[data-message-author-role=assistant]", ".markdown", "data-message-id"),
-    "duck.ai": ('[id*="-assistant-message-"]:not([id^="heading-"])', "[data-citation-scope]", "id"),
 }
 READ = """((sel, body, attr) => [...document.querySelectorAll(sel)].map(m => {
   const parts = [...m.querySelectorAll(body)];
@@ -126,12 +123,14 @@ def extract_reply(sent: str, before_tail: list[str], now: list[str]) -> str | No
 
 
 class ChatAgent:
-    """One agent: a chat web app in its own browser."""
+    """One agent: a web app with a chat box, in its own browser."""
 
     stuck_seconds = 240         # "writing" with nothing new for this long: stuck, not working
+    per_task_thread = True
 
-    def __init__(self, key: str, name: str, browser: AgentBrowser):
+    def __init__(self, key: str, name: str, browser: AgentBrowser, settings: dict | None = None):
         self.key, self.name, self.b = key, name, browser
+        self.settings = settings or {}
         self.lock = asyncio.Lock()
         host = browser.url_match.split("/")[0]
         self.markup = next((v for k, v in MARKUP.items() if host == k or host.endswith("." + k)), None)
@@ -168,9 +167,8 @@ class ChatAgent:
         except Exception as e:  # noqa: BLE001
             return {"ready": False, "state": "offline", "detail": str(e)[:160]}
         host = self.b.url_match
-        if st["composer"] and not st["pw"]:
-            how = "signed out: sign in to keep its history" if st["signin"] else "chat open"
-            return {"ready": True, "state": "ready", "detail": f"{host}, {how}"}
+        if st["composer"] and not st["pw"] and not st["signin"]:
+            return {"ready": True, "state": "ready", "detail": f"Signed in at {host}"}
         if st["busy"]:
             return {"ready": True, "state": "ready", "detail": "Writing a reply"}
         if st["locked"] and st.get("offers"):

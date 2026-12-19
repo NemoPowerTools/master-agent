@@ -1,7 +1,7 @@
 """The orchestrator: a fast relay between you and your agents.
 
 Your message goes out as you wrote it, at once and in parallel, to every ready agent (or only the
-ones you name with @name). Each agent gets a new chat for the task and its own reader, started the
+ones you name with @name). Each agent gets the task in its own conversation and its own reader, started the
 moment its message lands, so a slow page never holds up the rest. What each agent writes streams
 to the page as it writes; a fast model keeps a short answer-so-far current from all of them, and
 writes the final answer when every agent has answered (or the rest have gone quiet).
@@ -135,7 +135,8 @@ async def _deliver(run: Run, agent: str, text: str, first: bool) -> None:
         async with ad.lock:
             if first:
                 await ad.new_chat()
-                seen = 0
+                # An agent with one running conversation: the task starts after what is already there.
+                seen = 0 if getattr(ad, "per_task_thread", True) else len(await ad.replies())
             else:
                 th = store.thread(run.tid, agent)
                 await ad.resume_chat(th["ref"])

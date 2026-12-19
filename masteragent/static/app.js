@@ -51,7 +51,7 @@ function setHTML(el, html) { if (el.dataset.sig !== html) { el.innerHTML = html;
 // ---------- agents
 async function loadAgents() {
   const d = await api("api/agents");
-  S.agents = d.agents; S.presets = d.presets;
+  S.agents = d.agents; S.catalog = d.catalog;
   $("logout").hidden = d.auth === "proxy";
   setText($("model-chip"), d.model.provider === "none" ? "No summary model" : `Answers by ${d.model.model}`);
   const ready = S.agents.filter((a) => a.ready).length;
@@ -59,14 +59,16 @@ async function loadAgents() {
   setHTML($("agents"), S.agents.map((a) => `<li data-key="${esc(a.key)}" title="${esc(a.detail || "")}">${dot(a)}
     <span class="nm">${esc(a.name)}</span><span class="st ${a.task ? "run" : a.ready ? "ok" : "warn"}">${esc(a.task ? "Working" : a.ready ? "Ready" : cap(a.state))}</span>
     <button class="icon sm" data-open="${esc(a.key)}" type="button" aria-label="Open ${esc(a.name)}'s window">&#9655;</button></li>`).join("")
-    || `<li class="muted small">No agents yet. Add ChatGPT, Claude, Gemini or any chat page.</li>`);
+    || `<li class="muted small">No agents yet. Add Muse, Dots, Grok Bot, Instinct and more.</li>`);
   renderTeam();
   if (!S.task) renderEmpty();
+  if (S.drawer && !$("drawer").hidden) setupState(agentOf(S.drawer));
 }
 $("agents").addEventListener("click", (e) => { const li = e.target.closest("[data-key]"); if (li) openDrawer(li.dataset.key); });
 
 $("add-agent").addEventListener("click", () => {
-  $("presets").innerHTML = (S.presets || []).map((p) => `<button class="preset" type="button" data-preset="${esc(p.key)}">${dot(p)}<span>${esc(p.name)}</span></button>`).join("");
+  $("presets").innerHTML = (S.catalog || []).map((p) => `<button class="preset" type="button" data-preset="${esc(p.key)}">${dot(p)}<span><b>${esc(p.name)}</b><small class="muted">${esc(p.maker)}</small></span></button>`).join("")
+    || `<p class="muted small">All the agents Master Agent knows are added.</p>`;
   $("add-home").value = ""; $("add-name").value = "";
   $("add-dialog").showModal();
 });
@@ -85,9 +87,43 @@ function openDrawer(key) {
   const a = agentOf(key); S.drawer = key;
   $("drawer-title").textContent = a.name; $("drawer-state").textContent = a.ready ? "Ready" : a.detail || a.state || "";
   $("nav-url").value = a.home || "";
+  renderSetup(a);
   startViewer(key);
   $("drawer").hidden = false; $("viewer").focus();
 }
+function setupState(a) {
+  $("setup").classList.toggle("done", !!a.ready);
+  setText($("setup-h"), a.ready ? `${a.name} is connected` : `Connect ${a.name}`);
+  setText($("setup-state"), a.ready ? (a.detail || "") : (a.detail ? `Now: ${a.detail}` : ""));
+  setText($("drawer-state"), a.ready ? "Ready" : a.detail || cap(a.state) || "");
+}
+// How to connect the agent, and its settings (the app's path, the number to message).
+function renderSetup(a) {
+  setupState(a);
+  $("setup-steps").innerHTML = (a.steps || []).map((t) => `<li>${esc(t)}</li>`).join("");
+  const fields = a.fields || [];
+  $("setup-form").hidden = !fields.length;
+  $("setup-fields").innerHTML = fields.map((f) => {
+    const v = (a.settings || {})[f.key] || "";
+    const input = f.options
+      ? `<select name="${esc(f.key)}">${f.options.map((o) => `<option value="${esc(o)}"${o === v ? " selected" : ""}>${esc(cap(o === "whatsapp" ? "WhatsApp" : o))}</option>`).join("")}</select>`
+      : `<input name="${esc(f.key)}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}" autocomplete="off">`;
+    return `<label>${esc(f.label)}${input}</label>`;
+  }).join("");
+  setText($("setup-msg"), "");
+}
+$("setup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const key = S.drawer; if (!key) return;
+  const body = Object.fromEntries(new FormData($("setup-form")).entries());
+  try {
+    const a = await api(`api/agents/${encodeURIComponent(key)}/settings`, body);
+    setText($("setup-msg"), "Saved. Starting its window...");
+    S.agents = S.agents.map((x) => (x.key === key ? { ...x, ...a } : x));
+    setTimeout(() => { if (S.drawer === key) startViewer(key); }, 2500);
+  } catch (err) { setText($("setup-msg"), String(err.message || err)); }
+});
+
 // The live picture streams; behind a proxy that holds streams back, it falls back to single frames.
 let frameTimer = null;
 function startViewer(key) {
@@ -226,8 +262,8 @@ window.addEventListener("popstate", route);
 function renderEmpty() {
   const ready = S.agents.filter((a) => a.ready);
   setHTML($("empty"), !S.agents.length
-    ? `<h2>Add your agents</h2><p class="muted">Add ChatGPT, Claude, Gemini, Grok or any chat page from <b>Agents</b>, then sign in to each one in its window. Every message you send goes to all of them at once.</p>`
-    : `<h2>${ready.length} of ${S.agents.length} agents ready</h2><p class="muted">${ready.length ? "Write above: every ready agent gets it at once, and their answers stream in here." : "Open each agent's window from the list and sign in."}</p>`);
+    ? `<h2>Add your agents</h2><p class="muted">Add Muse, Dots, Grok Bot, Instinct, Poke, Cue or Gemini Spark from <b>Agents</b>, then connect each one with your own account in its window. Every task you write goes to all of them at once.</p>`
+    : `<h2>${ready.length} of ${S.agents.length} agents ready</h2><p class="muted">${ready.length ? "Write above: every ready agent gets the task at once, and their answers stream in here." : "Open each agent's window from the list and follow its steps to connect it."}</p>`);
 }
 
 function openLive(id) {
@@ -277,6 +313,7 @@ function renderLive() {
       <div class="md card-body">${a.text ? md(a.text) : ""}</div></article>`;
   }).join("");
   setHTML($("grid"), cards);
+  balanceGrid();
   renderTeam();
   $("grid").querySelectorAll(".card-body").forEach((b) => { if (b.scrollHeight - b.scrollTop - b.clientHeight < 80) b.scrollTop = b.scrollHeight; });
 }
@@ -287,6 +324,16 @@ function renderDone(t) {
     agents: Object.fromEntries(Object.entries(st.agents || {}).map(([k, a]) => [k, { name: agentOf(k).name, state: a.state, text: (a.answer || []).join("\n\n"), busy: false, error: a.error || "" }])) };
   renderLive();
 }
+// As many columns as fit, but never one card alone on the last row.
+function balanceGrid() {
+  const g = $("grid"), n = g.children.length, w = g.clientWidth;
+  if (!n || !w) return;
+  const fit = Math.max(1, Math.floor((w + 12) / 312));
+  const cols = [fit, fit + 1, fit - 1, fit - 2].find((k) => k >= 1 && (w - 12 * (k - 1)) / k >= 240 && (n <= k || n % k !== 1 || k === 1)) || fit;
+  const v = fit === 1 ? "" : `repeat(${cols}, minmax(0, 1fr))`;
+  if (g.style.gridTemplateColumns !== v) g.style.gridTemplateColumns = v;
+}
+window.addEventListener("resize", balanceGrid);
 $("grid").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openDrawer(b.dataset.open); });
 
 function wire(form, ta, fn) {

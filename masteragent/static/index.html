@@ -37,7 +37,7 @@
   <main class="main" id="view-tasks">
     <section class="team" aria-label="Your agents"><div class="team-roster" id="team"></div></section>
     <form class="composer" id="task-form">
-      <textarea id="task-text" rows="2" placeholder="Ask all your agents. Add @chatgpt to ask only some." aria-label="Message to the agents"></textarea>
+      <textarea id="task-text" rows="2" placeholder="Give your agents a task. Add @muse to give it only to some." aria-label="Message to the agents"></textarea>
       <button class="btn primary" type="submit" id="send">Send</button>
     </form>
 
@@ -84,7 +84,7 @@
   <form method="dialog" class="dlg">
     <h3>Add an agent</h3>
     <div class="presets" id="presets"></div>
-    <label>Or any chat page<input id="add-home" placeholder="https://chat.example.com"></label>
+    <label>Or any other agent's web app<input id="add-home" placeholder="https://agent.example.com"></label>
     <label>Name<input id="add-name" placeholder="Optional"></label>
     <div class="row"><span class="spacer"></span><button class="btn ghost" value="cancel">Cancel</button><button class="btn primary" id="add-go" value="default">Add</button></div>
   </form>
@@ -106,7 +106,7 @@
 <dialog id="token-dialog">
   <form method="dialog" class="dlg">
     <h3>Advisor token for an agent</h3>
-    <label>Agent<input id="t-label" placeholder="ChatGPT"></label>
+    <label>Agent<input id="t-label" placeholder="Muse"></label>
     <label class="check"><input type="checkbox" id="t-write" checked> Can save</label>
     <label class="check"><input type="checkbox" id="t-secrets"> Can see and store secrets</label>
     <div id="t-out" hidden>
@@ -128,8 +128,15 @@
       <button class="btn danger ghost sm" id="agent-remove" type="button">Remove</button>
       <button class="icon" id="drawer-close" type="button" aria-label="Close">&#10005;</button>
     </div>
-    <p class="muted small hint">Sign in here once: click and type in the picture. The agent's browser keeps the sign-in.</p>
-    <div class="viewer" id="viewer" tabindex="0"><img id="viewer-img" alt="The agent's browser"></div>
+    <div class="drawer-body">
+      <aside class="setup" id="setup">
+        <h3 id="setup-h"></h3><p class="muted small" id="setup-state"></p>
+        <ol id="setup-steps"></ol>
+        <form id="setup-form" hidden><div id="setup-fields"></div>
+          <div class="row"><span class="muted small" id="setup-msg"></span><span class="spacer"></span><button class="btn primary sm" type="submit">Save</button></div></form>
+      </aside>
+      <div class="viewer" id="viewer" tabindex="0"><p class="muted small hint">Click and type in the picture to use the agent's window. Sign-ins stay.</p><img id="viewer-img" alt="The agent's window"></div>
+    </div>
   </div>
 </div>
 <script src="static/app.js"></script>

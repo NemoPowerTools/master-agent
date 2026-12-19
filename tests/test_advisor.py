@@ -42,7 +42,7 @@ def rpc(c, url, method, params=None, mid=1):
 
 def test_mcp_with_a_token():
     advisor.save("login", "Shop", "account: me", secret="pw1")
-    tok = advisor.new_token("ChatGPT", can_write=True, can_secrets=False)
+    tok = advisor.new_token("Muse", can_write=True, can_secrets=False)
     c, url = client(), f"/mcp/{tok}"
     init = rpc(c, url, "initialize", {"protocolVersion": "2025-06-18"}).json()
     assert init["result"]["capabilities"]["tools"] is not None
@@ -55,14 +55,14 @@ def test_mcp_with_a_token():
     assert "secret" not in got                       # this token may not see secrets
     saved = rpc(c, url, "tools/call", {"name": "save", "arguments": {"kind": "memory", "title": "Prefers aisle seats"}}).json()
     assert not saved["result"]["isError"]
-    assert advisor.search("aisle")[0]["author"] == "ChatGPT"
+    assert advisor.search("aisle")[0]["author"] == "Muse"
     refused = rpc(c, url, "tools/call", {"name": "save", "arguments": {"kind": "login", "title": "x", "secret": "y"}}).json()
     assert refused["result"]["isError"]
 
 
 def test_read_only_token_cannot_save_and_secret_token_sees_secrets():
     e = advisor.save("login", "Mail", "", secret="pw2")
-    ro = advisor.new_token("Gemini", can_write=False, can_secrets=True)
+    ro = advisor.new_token("Instinct", can_write=False, can_secrets=True)
     c = client()
     names = [t["name"] for t in rpc(c, f"/mcp/{ro}", "tools/list").json()["result"]["tools"]]
     assert "save" not in names
@@ -79,7 +79,7 @@ def test_bad_token_is_refused():
 
 def test_plain_pages_for_browsing_agents():
     e = advisor.save("note", "Wifi", "Network: home", secret="hunter22")
-    tok = advisor.new_token("Duck", can_write=False, can_secrets=False)
+    tok = advisor.new_token("Poke", can_write=False, can_secrets=False)
     c = client()
     page = c.get(f"/advisor/{tok}/search?q=wifi").text
     assert "Wifi" in page and "hunter22" not in page
@@ -99,7 +99,7 @@ def test_the_page_needs_the_password():
 
 def test_tokens_made_from_the_page_work():
     s = signed_in()
-    d = s.post("/api/advisor-tokens", json={"label": "Claude", "can_write": True}).json()
+    d = s.post("/api/advisor-tokens", json={"label": "Dots", "can_write": True}).json()
     assert d["mcp"].endswith(d["token"])
     assert rpc(client(), f"/mcp/{d['token']}", "ping").json()["result"] == {}
     tail = s.get("/api/advisor").json()["tokens"][0]["id"]

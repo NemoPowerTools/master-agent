@@ -62,7 +62,7 @@ class FakeAgent:
 
 @pytest.fixture
 def fakes(monkeypatch):
-    f = {k: FakeAgent(k, reply=f"{k} says hi") for k in ("chatgpt", "claude", "gemini")}
+    f = {k: FakeAgent(k, reply=f"{k} says hi") for k in ("muse", "dots", "instinct")}
     monkeypatch.setattr(agents, "_registry", f)
     monkeypatch.setattr(config, "POLL_S", 0.02)
     monkeypatch.setattr(relay, "SUMMARY_GAP_S", 0.05)
@@ -91,42 +91,42 @@ async def run(text, timeout=10):
 
 async def test_every_ready_agent_gets_it_in_a_new_chat(fakes):
     tid, r = await run("What is 2+2?")
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         assert fakes[k].sent == ["What is 2+2?"] and fakes[k].chats == 1
     t = store.task(tid)
-    assert t["status"] == "done" and t["result"] == "From Chatgpt, Claude, Gemini."
-    assert t["state"]["agents"]["claude"]["answer"] == ["claude says hi"]
-    assert store.thread(tid, "claude")["ref"] == "https://claude.test/c/1"
+    assert t["status"] == "done" and t["result"] == "From Muse, Dots, Instinct."
+    assert t["state"]["agents"]["dots"]["answer"] == ["dots says hi"]
+    assert store.thread(tid, "dots")["ref"] == "https://dots.test/c/1"
 
 
 async def test_mentions_pick_agents(fakes):
-    await run("@claude and @Gemini only")
-    assert not fakes["chatgpt"].sent and fakes["claude"].sent and fakes["gemini"].sent
+    await run("@dots and @Instinct only")
+    assert not fakes["muse"].sent and fakes["dots"].sent and fakes["instinct"].sent
 
 
 async def test_unready_and_failing_agents_are_left_out(fakes):
-    fakes["chatgpt"].ready = False
-    fakes["gemini"].fail = True
+    fakes["muse"].ready = False
+    fakes["instinct"].fail = True
     tid, r = await run("hi")
-    assert r.agents["chatgpt"]["state"] == "skipped" and r.agents["gemini"]["state"] == "failed"
+    assert r.agents["muse"]["state"] == "skipped" and r.agents["instinct"]["state"] == "failed"
     assert store.task(tid)["status"] == "done"
 
 
 async def test_an_agent_takes_one_task_at_a_time(fakes):
-    fakes["claude"].reply = None
+    fakes["dots"].reply = None
     t1 = store.new_task("first")
     r1 = relay.start(t1, "first")
-    while not fakes["claude"].sent:
+    while not fakes["dots"].sent:
         await asyncio.sleep(0.01)
     tid, r2 = await run("second")
-    assert r2.agents["claude"]["state"] == "skipped" and "first" in r2.agents["claude"]["error"]
+    assert r2.agents["dots"]["state"] == "skipped" and "first" in r2.agents["dots"]["error"]
     relay.stop(t1)
     await asyncio.gather(r1.task, return_exceptions=True)
     assert store.task(t1)["status"] == "stopped"
 
 
 async def test_answer_so_far_streams_while_a_slow_agent_works(fakes, monkeypatch):
-    fakes["gemini"].reply = None
+    fakes["instinct"].reply = None
     monkeypatch.setattr(relay, "QUIET_S", 0.8)
     tid = store.new_task("q")
     r = relay.start(tid, "q")
@@ -136,12 +136,12 @@ async def test_answer_so_far_streams_while_a_slow_agent_works(fakes, monkeypatch
         if r.summary and r.summary_state != "final":
             seen.append(r.summary)
     assert seen
-    assert "Gemini (did not finish in time)" in FakeAgent.calls[-1]
+    assert "Instinct (did not finish in time)" in FakeAgent.calls[-1]
     assert store.task(tid)["status"] == "done"
 
 
 async def test_partial_text_is_visible_while_writing(fakes):
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         fakes[k].chunks, fakes[k].settle_seconds = 8, 0.3
     tid = store.new_task("q")
     r = relay.start(tid, "q")
@@ -153,42 +153,42 @@ async def test_partial_text_is_visible_while_writing(fakes):
 
 
 async def test_a_slow_send_does_not_hold_up_the_others(fakes, monkeypatch):
-    real = fakes["chatgpt"].send
+    real = fakes["muse"].send
 
     async def slow(text):
         await asyncio.sleep(1.2)
         await real(text)
-    monkeypatch.setattr(fakes["chatgpt"], "send", slow)
+    monkeypatch.setattr(fakes["muse"], "send", slow)
     tid = store.new_task("q")
     r = relay.start(tid, "q")
     t0 = asyncio.get_running_loop().time()
-    while r.agents.get("claude", {}).get("state") != "answered":
+    while r.agents.get("dots", {}).get("state") != "answered":
         await asyncio.sleep(0.01)
     assert asyncio.get_running_loop().time() - t0 < 1.0
     await asyncio.wait_for(r.task, 10)
 
 
 async def test_a_timed_out_send_is_still_read(fakes):
-    real = fakes["claude"].send
+    real = fakes["dots"].send
 
     async def unconfirmed(text):
         await real(text)
         raise TimeoutError("no confirmation")
-    fakes["claude"].send = unconfirmed
+    fakes["dots"].send = unconfirmed
     tid, r = await run("q")
-    assert r.agents["claude"]["answer"] == ["claude says hi"]
+    assert r.agents["dots"]["answer"] == ["dots says hi"]
 
 
 async def test_note_goes_to_the_same_chats(fakes):
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         fakes[k].settle_seconds = 0.6
     tid = store.new_task("first")
     r = relay.start(tid, "first")
-    while not all(fakes[k].sent for k in ("chatgpt", "claude", "gemini")):
+    while not all(fakes[k].sent for k in ("muse", "dots", "instinct")):
         await asyncio.sleep(0.01)
     assert relay.add_note(tid, "and tomorrow?")
     await asyncio.wait_for(r.task, 10)
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         assert fakes[k].sent[-1] == "and tomorrow?" and fakes[k].chats == 1
 
 
@@ -203,25 +203,25 @@ async def test_follow_up_after_the_end_keeps_the_history(fakes):
 async def test_without_a_model_the_answers_show_side_by_side(fakes, monkeypatch):
     monkeypatch.setattr(llm, "provider", lambda: "none")
     tid, _ = await run("q")
-    assert "**Claude:** claude says hi" in store.task(tid)["result"]
+    assert "**Dots:** dots says hi" in store.task(tid)["result"]
 
 
 async def test_restart_picks_up_without_sending_again(fakes):
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         fakes[k].reply = None
     tid = store.new_task("q")
     r = relay.start(tid, "q")
-    while not all(fakes[k].sent for k in ("chatgpt", "claude", "gemini")):
+    while not all(fakes[k].sent for k in ("muse", "dots", "instinct")):
         await asyncio.sleep(0.01)
     await asyncio.sleep(0.1)
     r.task.cancel()
     await asyncio.gather(r.task, return_exceptions=True)
     relay.RUNS.clear()
-    for k in ("chatgpt", "claude", "gemini"):
+    for k in ("muse", "dots", "instinct"):
         fakes[k].msgs.append({"text": f"{k} late", "busy": False})
     again = relay.resume(tid)
     await asyncio.wait_for(again.task, 10)
-    assert all(len(fakes[k].sent) == 1 for k in ("chatgpt", "claude", "gemini"))
+    assert all(len(fakes[k].sent) == 1 for k in ("muse", "dots", "instinct"))
     assert store.task(tid)["status"] == "done"
 
 
@@ -230,11 +230,11 @@ async def test_a_page_waiting_on_a_button_is_not_an_answer(fakes, monkeypatch):
 
     async def extras():
         return shown["extras"]
-    monkeypatch.setattr(fakes["claude"], "extras", extras)
+    monkeypatch.setattr(fakes["dots"], "extras", extras)
     tid = store.new_task("q")
     r = relay.start(tid, "q")
     await asyncio.sleep(0.8)
-    assert r.agents["claude"]["state"] == "working" and r.view()["agents"]["claude"]["extras"]
+    assert r.agents["dots"]["state"] == "working" and r.view()["agents"]["dots"]["extras"]
     shown["extras"] = ""                         # the user pressed Continue in its window
     await asyncio.wait_for(r.task, 10)
-    assert r.agents["claude"]["answer"] == ["claude says hi"]
+    assert r.agents["dots"]["answer"] == ["dots says hi"]

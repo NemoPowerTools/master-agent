@@ -80,50 +80,65 @@ class AgentBrowser:
         except (OSError, ValueError):
             return False
 
-    def launch(self) -> None:
-        """Start this agent's Chrome if it is not running."""
+    def launch(self, env: dict | None = None) -> None:
+        """Start this agent's Chrome if it is not running (on the screen `env` names, if any)."""
         if self._alive():
             return
         if not config.CHROME:
             raise RuntimeError("Google Chrome or Chromium was not found; set CHROME_PATH")
         profile = config.PROFILES / self.key
         profile.mkdir(parents=True, exist_ok=True)
-        env = dict(os.environ)
+        env = self._screen(profile, env)
         args = [config.CHROME, f"--user-data-dir={profile}", f"--remote-debugging-port={self.port}",
                 "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check",
                 "--disable-features=Translate,MediaRouter", "--password-store=basic",
                 f"--window-size={config.WINDOW[0]},{config.WINDOW[1]}"]
         if config.HEADLESS:
             args.append("--headless=new")
-        elif sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("Xvfb"):
+        if config.NO_SANDBOX or (sys.platform.startswith("linux") and os.geteuid() == 0):
+            args.append("--no-sandbox")
+        args.append(self.home or "about:blank")
+        self._spawn(args, env, "Chrome", profile)
+
+    def _screen(self, profile: Path, env: dict | None) -> dict:
+        """The environment to start a window in: a virtual screen of its own on a server without one."""
+        if env is not None:
+            return env
+        env = dict(os.environ)
+        if not config.HEADLESS and sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("Xvfb"):
             display = f":{free_display()}"
             self.xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{config.WINDOW[0]}x{config.WINDOW[1]}x24", "-nolisten", "tcp"],
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             env["DISPLAY"] = display
             (profile / ".xvfb.pid").write_text(str(self.xvfb.pid))
             time.sleep(0.5)
-        if config.NO_SANDBOX or (sys.platform.startswith("linux") and os.geteuid() == 0):
-            args.append("--no-sandbox")
-        args.append(self.home)
+        return env
+
+    def _spawn(self, args: list[str], env: dict, what: str, profile: Path) -> None:
         logs = config.DATA / "logs"
         logs.mkdir(parents=True, exist_ok=True)
-        out = open(logs / f"chrome-{self.key}.log", "ab")
-        log.info("starting Chrome for %s on port %s", self.key, self.port)
+        path = logs / f"{self.key}.log"
+        out = open(path, "ab")
+        log.info("starting %s for %s on port %s", what, self.key, self.port)
         self.proc = subprocess.Popen(args, env=env, stdout=out, stderr=out, start_new_session=True)
-        for _ in range(60):
+        (profile / ".proc.pid").write_text(str(self.proc.pid))
+        for _ in range(360):       # a desktop app unpacking itself takes a while
             if self._alive():
                 return
             if self.proc.poll() is not None:
                 break
             time.sleep(0.25)
-        tail = (logs / f"chrome-{self.key}.log").read_text(errors="replace")[-600:]
+        tail = path.read_text(errors="replace")[-600:]
         hint = " Set MASTERAGENT_NO_SANDBOX=1." if "sandbox" in tail.lower() else ""
-        raise RuntimeError(f"Chrome for {self.key} did not start.{hint} Its log: {logs / f'chrome-{self.key}.log'}")
+        raise RuntimeError(f"{what} for {self.key} did not start.{hint} Its log: {path}")
 
     def close(self) -> None:
         for p in (self.proc, self.xvfb):
             if p and p.poll() is None:
-                p.terminate()
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)     # the program and anything it started
+                except OSError:
+                    p.terminate()
         if not self.proc:
             self._stop_leftovers()
         self.proc = self.xvfb = None
@@ -137,14 +152,18 @@ class AgentBrowser:
             pids.append((int(os.readlink(profile / "SingletonLock").rsplit("-", 1)[1]), f"--user-data-dir={profile}"))
         except (OSError, ValueError, IndexError):
             pass
-        try:
-            pids.append((int((profile / ".xvfb.pid").read_text()), "Xvfb"))
-        except (OSError, ValueError):
-            pass
+        for name, mark in ((".proc.pid", str(profile)), (".xvfb.pid", "Xvfb")):
+            try:
+                pids.append((int((profile / name).read_text()), mark))
+            except (OSError, ValueError):
+                pass
         for pid, mark in pids:
             try:
                 if mark in Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").replace("\0", " "):
-                    os.kill(pid, signal.SIGTERM)
+                    if mark == str(profile) and os.getpgid(pid) == pid:
+                        os.killpg(pid, signal.SIGTERM)
+                    else:
+                        os.kill(pid, signal.SIGTERM)
             except OSError:
                 pass
 
@@ -293,7 +312,10 @@ class AgentBrowser:
         if page is None:
             return
         kind = ev.get("type")
-        vw, vh = self.viewport
+        try:        # the page's own size: a desktop app's window is not the browser's default size
+            vw, vh = await page.evaluate("[innerWidth, innerHeight]")
+        except Exception:  # noqa: BLE001
+            vw, vh = self.viewport
         x, y = float(ev.get("nx", 0)) * vw, float(ev.get("ny", 0)) * vh
         if kind in ("click", "dblclick"):
             await page.mouse.click(x, y, click_count=2 if kind == "dblclick" else 1, delay=50)
@@ -320,3 +342,88 @@ class AgentBrowser:
             await page.goto(url if "://" in url else "https://" + url, wait_until="domcontentloaded", timeout=45000)
         self._kick()
         return page.url
+
+
+HELPER_OFFSET = 500      # the sign-in browser of a desktop agent listens this many ports above it
+
+
+class AppBrowser(AgentBrowser):
+    """A desktop agent app built on Electron (Grok Bot), started with the same DevTools port as a
+    Chrome. Web pages it opens, such as its sign-in, open in a companion Chrome on the same screen,
+    and the live view shows that page while it is open."""
+
+    def __init__(self, key: str, port: int, app: str, url_match: str):
+        super().__init__(key, port, "", url_match)
+        self.app = app
+        self.helper = AgentBrowser(f"{key}-signin", port + HELPER_OFFSET, "about:blank", "")
+
+    def launch(self, env: dict | None = None) -> None:
+        if self._alive():
+            return
+        app = os.path.expanduser(self.app or "")
+        if not app or not os.path.isfile(app):
+            raise RuntimeError(f"The app was not found at {app}" if app else "Set the path to the app in its settings")
+        profile = config.PROFILES / self.key
+        profile.mkdir(parents=True, exist_ok=True)
+        env = self._screen(profile, env)
+        for d in ("config", "cache", "share/applications"):
+            (profile / d).mkdir(parents=True, exist_ok=True)
+        env.update(XDG_CONFIG_HOME=str(profile / "config"), XDG_CACHE_HOME=str(profile / "cache"),
+                   XDG_DATA_HOME=str(profile / "share"))
+        if config.CHROME:
+            self.helper.launch(env)
+            self._route_links(profile, env)
+        if app.lower().endswith(".appimage"):
+            env["APPIMAGE_EXTRACT_AND_RUN"] = "1"       # no FUSE needed
+        args = [app, "--no-sandbox", f"--remote-debugging-port={self.port}", "--remote-allow-origins=*",
+                f"--user-data-dir={profile / 'app'}", "--use-gl=angle", "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader", "--window-position=0,0",
+                f"--window-size={config.WINDOW[0]},{config.WINDOW[1]}"]
+        if shutil.which("dbus-run-session"):
+            args = ["dbus-run-session", "--", *args]
+        self._spawn(args, env, "the app", profile)
+
+    def _route_links(self, profile: Path, env: dict) -> None:
+        """Web links the app opens (its sign-in) go to the sign-in Chrome, as a new tab there."""
+        opener = profile / "open-url"
+        opener.write_text(f'#!/bin/sh\nexec "{config.CHROME}" --user-data-dir="{config.PROFILES / self.helper.key}" "$@" >/dev/null 2>&1\n')
+        opener.chmod(0o700)
+        env["BROWSER"] = str(opener)
+        (profile / "share" / "applications" / "masteragent-open-url.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Open link\nNoDisplay=true\n"
+            f'Exec={opener} %u\nMimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;\n')
+        (profile / "config" / "mimeapps.list").write_text(
+            "[Default Applications]\n" + "".join(f"{m}=masteragent-open-url.desktop\n" for m in
+                                                   ("x-scheme-handler/http", "x-scheme-handler/https", "text/html")))
+
+    def close(self) -> None:
+        self.helper.close()
+        super().close()
+
+    async def _signin_pages(self) -> list[Page]:
+        if not self.helper._alive():
+            return []
+        try:
+            pages = await self.helper.pages()
+        except Exception:  # noqa: BLE001
+            return []
+        return [p for p in pages if p.url and p.url != "about:blank" and not p.url.startswith("chrome://")]
+
+    async def current(self) -> Page | None:
+        signin = await self._signin_pages()
+        if signin:
+            if self.view_page is not signin[-1]:
+                self.view_page = signin[-1]
+            return self.view_page
+        if self.view_page and not self.view_page.is_closed() and self.url_match in (self.view_page.url or ""):
+            return self.view_page
+        self.view_page = None
+        return await super().current()
+
+    async def done_signing_in(self) -> None:
+        """Close the sign-in pages once the app is signed in, so the live view shows the app again."""
+        for p in await self._signin_pages():
+            try:
+                await p.goto("about:blank")
+            except Exception:  # noqa: BLE001
+                pass

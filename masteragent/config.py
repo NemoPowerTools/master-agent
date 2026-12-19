@@ -27,7 +27,7 @@ PROFILES = DATA / "profiles"          # one Chrome profile per agent: its sign-i
 TITLE = os.environ.get("MASTERAGENT_TITLE", "Master Agent")
 OWNER = os.environ.get("MASTERAGENT_OWNER", "the user")
 
-# Chrome. Headed by default (chat sites treat headless browsers as bots). On a server without a
+# Chrome. Headed by default (many sites treat headless browsers as bots). On a server without a
 # display, each agent gets its own virtual screen (Xvfb) when it is installed.
 CHROME = os.environ.get("CHROME_PATH") or next(
     (p for p in (shutil.which("google-chrome"), shutil.which("google-chrome-stable"), shutil.which("chromium"),

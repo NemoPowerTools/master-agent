@@ -114,7 +114,17 @@ dialog::backdrop { background: rgba(10, 14, 22, .45); }
 .drawer-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .nav { flex: 0 1 380px; min-width: 0; } .nav input { width: 100%; }
 .hint { margin: 6px 12px 0; }
+.drawer-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; overflow: auto; }
+.setup { padding: 12px 14px; border-right: 1px solid var(--line); overflow: auto; font-size: 14px; }
+.setup h3 { margin: 0 0 4px; font-size: 16px; }
+.setup ol { margin: 10px 0 12px; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
+.setup.done ol { display: none; }
+.setup label { display: grid; gap: 4px; margin-bottom: 8px; font-weight: 600; font-size: 13px; }
+.setup input, .setup select { font: inherit; font-weight: 400; }
+.preset span { display: grid; text-align: left; line-height: 1.2; }
+.preset small { font-size: 12px; }
 .viewer { padding: 10px; outline: none; overflow: auto; }
+.viewer .hint { margin: 0 0 6px; }
 .viewer:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .viewer img { display: block; width: 100%; height: auto; cursor: pointer; border-radius: 8px; background: #000; min-height: 200px; }
 
@@ -127,6 +137,10 @@ dialog::backdrop { background: rgba(10, 14, 22, .45); }
   .main { padding: 12px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .drawer { padding: 0; } .drawer-panel { border-radius: 0; height: 100%; }
+  .drawer-body { display: block; }
+  .setup { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  #drawer-state { display: none; } #drawer-title { white-space: nowrap; }
+  .setup.done { padding-bottom: 6px; }
   .nav { display: none; }
   .adv-bar { flex-wrap: wrap; } .adv-bar input { flex-basis: 100%; }
   .top { gap: 8px; padding: 0 10px; } .brand { font-size: 14.5px; } .tab { padding: 6px 9px; }
